@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this formalization, please cite it as below."
+type: software
+title: "HFLean: a Lean 4 formalization of the h-Hartley-Fourier convolution on lattice sequence spaces"
+version: 1.0.0
+date-released: 2026-12-22
+license: Apache-2.0
+authors:
+  - family-names: "Tran"
+    given-names: "Kim Huong"
+    affiliation: "School of Applied Mathematics and Informatics, Hanoi University of Science and Technology"
+keywords:
+  - Lean 4
+  - mathlib
+  - formalization
+  - Hartley transform
+  - convolution
+  - Young inequality
+  - Hausdorff-Young inequality
