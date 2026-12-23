@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tran Kim Huong
 -/
 import HFLean.Equations.Evolution
+import HFLean.Equations.Kernels
 
 /-!
 # The wave equation on `T_h`
@@ -39,63 +40,61 @@ theorem kernel_initial (hh : 0 < h) (c κ : ℝ) (_hc : 0 < c) :
   · simpa [G, hG] using hI
 
 /-- The Fourier transforms of the wave kernels are the prescribed multipliers. -/
-theorem wave_kernel_transforms (hh : 0 < h) (c t : ℝ) (ht : 0 ≤ t) :
-    F h (K h c t) = waveCos h c t ∧ F h (waveJ h c t) = waveSin h c t := by
-  obtain ⟨x,hx0,hx,hxK⟩ := wave_flow h hh c ((identity_in_l1 h hh).toLp _) 0
-    (fun t => waveCos h c t) (fun t y => -((c * w h y : ℝ) : ℂ)^2 * waveSin h c t y)
-    (fun y s => waveCos_deriv h c y s) (fun y s => (waveSin_deriv h c y s).const_mul _)
-    (fun y => by rw [coe_toLE h hh, F_identity h hh]; simp [waveCos])
-    (fun y => by
-      have e : (⇑(0 : LE h 1) : Seq) = 0 := lattice_ae_eq h hh (Lp.coeFn_zero _ _ _)
-      rw [e]; simp [F, waveSin])
-  obtain ⟨z,hz0,hz,hzJ⟩ := wave_flow h hh c 0 ((identity_in_l1 h hh).toLp _)
-    (fun t => waveSin h c t) (fun t => waveCos h c t)
-    (fun y s => waveSin_deriv h c y s) (fun y s => waveCos_deriv h c y s)
-    (fun y => by
-      have e : (⇑(0 : LE h 1) : Seq) = 0 := lattice_ae_eq h hh (Lp.coeFn_zero _ _ _)
-      rw [e]; simp [F, waveSin])
-    (fun y => by rw [coe_toLE h hh, F_identity h hh]; simp [waveCos])
-  have h1 := hxK t ht
-  have h2 := hzJ t ht
-  rw [h1.1] at h1
-  rw [h2.1] at h2
-  exact ⟨h1.2,h2.2⟩
+theorem wave_kernel_transforms (hh : 0 < h) (c t : ℝ) :
+    F h (K h c t) = waveCos h c t ∧ F h (waveJ h c t) = waveSin h c t :=
+  ⟨F_inverseF h hh _ (slice_contDiff _ (waveCos_contDiff_joint h c) t) (waveCos_periodic h hh c t),
+    F_inverseF h hh _ (waveSin_contDiff h c t) (waveSin_periodic h hh c t)⟩
 
+/-- The wave kernels are twice continuously differentiable in time in the norm of `ℓ¹`, and they
+satisfy the wave equation. The bounds come from two integrations by parts in `y`. -/
 theorem wave_kernel_norm_derivatives (hh : 0 < h) (T c : ℝ) (_hT : 0 < T) (_hc : 0 < c) :
     ∃ v a v' a', C2Path h 1 T (K h c) v a ∧ C2Path h 1 T (waveJ h c) v' a' ∧
       v 0 = 0 ∧ v' 0 = identitySeq h ∧
       ∀ t ∈ Icc (0 : ℝ) T,
         a t = ((c^2 : ℝ) : ℂ) • laplacian h (K h c t) ∧
         a' t = ((c^2 : ℝ) : ℂ) • laplacian h (waveJ h c t) := by
-  obtain ⟨x,hx0,hx,hxK⟩ := wave_flow h hh c ((identity_in_l1 h hh).toLp _) 0
-    (fun t => waveCos h c t) (fun t y => -((c * w h y : ℝ) : ℂ)^2 * waveSin h c t y)
-    (fun y s => waveCos_deriv h c y s) (fun y s => (waveSin_deriv h c y s).const_mul _)
-    (fun y => by rw [coe_toLE h hh, F_identity h hh]; simp [waveCos])
-    (fun y => by
-      have e : (⇑(0 : LE h 1) : Seq) = 0 := lattice_ae_eq h hh (Lp.coeFn_zero _ _ _)
-      rw [e]; simp [F, waveSin])
-  obtain ⟨z,hz0,hz,hzJ⟩ := wave_flow h hh c 0 ((identity_in_l1 h hh).toLp _)
-    (fun t => waveSin h c t) (fun t => waveCos h c t)
-    (fun y s => waveSin_deriv h c y s) (fun y s => waveCos_deriv h c y s)
-    (fun y => by
-      have e : (⇑(0 : LE h 1) : Seq) = 0 := lattice_ae_eq h hh (Lp.coeFn_zero _ _ _)
-      rw [e]; simp [F, waveSin])
-    (fun y => by rw [coe_toLE h hh, F_identity h hh]; simp [waveCos])
-  have cx := wave_flow_C2 h hh c T x hx
-  have cz := wave_flow_C2 h hh c T z hz
-  have ex : EqOn (fun t => (⇑(x t).1 : Seq)) (K h c) (Icc 0 T) := fun t ht => (hxK t ht.1).1
-  have ez : EqOn (fun t => (⇑(z t).1 : Seq)) (waveJ h c) (Icc 0 T) := fun t ht => (hzJ t ht.1).1
-  refine ⟨fun t => ⇑(x t).2, fun t => ((c^2 : ℝ) : ℂ) • laplacian h (K h c t),
-    fun t => ⇑(z t).2, fun t => ((c^2 : ℝ) : ℂ) • laplacian h (waveJ h c t),
-    ⟨C1Path_congr h 1 T _ _ _ _ cx.1 ex (fun _ _ => rfl),
-      C1Path_congr h 1 T _ _ _ _ cx.2 (fun _ _ => rfl) (fun t ht => by
-        rw [show (⇑(x t).1 : Seq) = K h c t from ex ht])⟩,
-    ⟨C1Path_congr h 1 T _ _ _ _ cz.1 ez (fun _ _ => rfl),
-      C1Path_congr h 1 T _ _ _ _ cz.2 (fun _ _ => rfl) (fun t ht => by
-        rw [show (⇑(z t).1 : Seq) = waveJ h c t from ez ht])⟩, ?_, ?_,
-    fun t _ => ⟨rfl,rfl⟩⟩
-  · simp only [hx0]; exact lattice_ae_eq h hh (Lp.coeFn_zero _ _ _)
-  · simp only [hz0]; exact coe_toLE h hh 1 _ _
+  -- the multipliers and their time derivatives
+  let C : ℝ × ℝ → ℂ := fun z => waveCos h c z.1 z.2
+  let S : ℝ × ℝ → ℂ := fun z => waveSin h c z.1 z.2
+  let q : ℂ := ((c^2 : ℝ) : ℂ)
+  let C' : ℝ × ℝ → ℂ := fun z => q * (-((w h z.2 : ℝ) : ℂ) ^ 2 * C z)
+  let S' : ℝ × ℝ → ℂ := fun z => q * (-((w h z.2 : ℝ) : ℂ) ^ 2 * S z)
+  have hC : ContDiff ℝ 2 C := waveCos_contDiff_joint h c
+  have hS : ContDiff ℝ 2 S := waveSin_contDiff_joint h c
+  have hC' : ContDiff ℝ 2 C' := contDiff_const.mul ((w_sq_contDiff_joint h).mul hC)
+  have hS' : ContDiff ℝ 2 S' := contDiff_const.mul ((w_sq_contDiff_joint h).mul hS)
+  have pC (t : ℝ) : Function.Periodic (fun y => C (t, y)) (2 * Real.pi / h) :=
+    waveCos_periodic h hh c t
+  have pS (t : ℝ) : Function.Periodic (fun y => S (t, y)) (2 * Real.pi / h) :=
+    waveSin_periodic h hh c t
+  have pC' (t : ℝ) : Function.Periodic (fun y => C' (t, y)) (2 * Real.pi / h) := fun y =>
+    congrArg (q * ·) (w_sq_periodic h hh _ (pC t) y)
+  have pS' (t : ℝ) : Function.Periodic (fun y => S' (t, y)) (2 * Real.pi / h) := fun y =>
+    congrArg (q * ·) (w_sq_periodic h hh _ (pS t) y)
+  have dS (t y : ℝ) : HasDerivAt (fun s => S (s, y)) (C (t, y)) t := waveSin_deriv h c y t
+  have hsq (y : ℝ) : -((c * w h y : ℝ) : ℂ)^2 = q * (-((w h y : ℝ) : ℂ) ^ 2) := by
+    simp only [q]; push_cast; ring
+  have dC (t y : ℝ) : HasDerivAt (fun s => C (s, y)) (S' (t, y)) t := by
+    have h1 := waveCos_deriv h c y t
+    rw [hsq y, mul_assoc] at h1
+    exact h1
+  have dS' (t y : ℝ) : HasDerivAt (fun s => S' (s, y)) (C' (t, y)) t :=
+    ((dS t y).const_mul (-((w h y : ℝ) : ℂ) ^ 2)).const_mul q
+  have k1 := kernel_C1 h hh C S' hC hS' pC pS' dC T
+  have k2 := kernel_C1 h hh S' C' hS' hC' pS' pC' dS' T
+  have k3 := kernel_C1 h hh S C hS hC pS pC dS T
+  refine ⟨fun t => inverseF h (fun y => S' (t, y)), fun t => inverseF h (fun y => C' (t, y)),
+    K h c, fun t => inverseF h (fun y => S' (t, y)), ⟨k1, k2⟩, ⟨k3, k1⟩, ?_,
+    (kernel_initial h hh c 1 _hc).1, fun t _ => ⟨?_, ?_⟩⟩
+  · have e : (fun y => S' (0, y)) = 0 := by
+      funext y; simp [S', S, waveSin]
+    funext n
+    simp only [e]
+    simp [inverseF]
+  · simp only [C', inverseF_const_mul]
+    rw [K, laplacian_inverseF h hh _ (slice_contDiff _ hC t).continuous]
+  · simp only [S', inverseF_const_mul]
+    rw [waveJ, laplacian_inverseF h hh _ (slice_contDiff _ hS t).continuous]
 
 theorem wave_exists (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p)
     (T c : ℝ) (hT : 0 < T) (hc : 0 < c)
@@ -233,13 +232,13 @@ theorem wave_continuous_dependence (hh : 0 < h) (T c : ℝ) (hT : 0 < T) (hc : 0
   exact add_le_add (mul_le_mul_right' (hb t ht).1 _) (mul_le_mul_right' (hb t ht).2 _)
 
 /-- Transform-side solution of the wave problem, U = cos·Hf + (sin/(cw))·Hg. -/
-theorem wave_spectral (hh : 0 < h) (c t : ℝ) (hc : 0 < c) (ht : 0 ≤ t) (f g : Seq)
+theorem wave_spectral (hh : 0 < h) (c t : ℝ) (hc : 0 < c) (f g : Seq)
     (hf : InSeq h 1 f) (hg : InSeq h 1 g) :
     H h (waveSolution h c f g t) = waveCos h c t * H h f + waveSin h c t * H h g := by
   obtain ⟨_,_,_,hK,hJ,_⟩ := kernel_even_and_l1 h hh c 1 t hc
   have h1 := (l1_bound h hh _ _ hK hf).2.1
   have h2 := (l1_bound h hh _ _ hJ hg).2.1
-  obtain ⟨e1,e2⟩ := wave_kernel_transforms h hh c t ht
+  obtain ⟨e1,e2⟩ := wave_kernel_transforms h hh c t
   funext y
   rw [waveSolution, hartley_cos_sin h hh _ (h1.add h2)]
   have hadd : H h (star h (K h c t) f + star h (waveJ h c t) g) =

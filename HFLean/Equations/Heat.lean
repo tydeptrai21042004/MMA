@@ -20,15 +20,29 @@ noncomputable section
 
 variable (h : ℝ)
 
+/-- The Fourier transform of the heat kernel. -/
+theorem heat_kernel_transform (hh : 0 < h) (κ t : ℝ) : F h (G h κ t) = heatMultiplier h κ t :=
+  F_inverseF h hh _ (heatMultiplier_contDiff h κ t) (heatMultiplier_periodic h hh κ t)
+
+/-- The integration-by-parts argument for the wave kernels, applied to the heat kernel. -/
 theorem heat_kernel_norm_derivative (hh : 0 < h) (T κ : ℝ) (_hT : 0 < T) (_hk : 0 < κ) :
     C1Path h 1 T (G h κ) (fun t => (κ : ℂ) • laplacian h (G h κ t)) := by
-  obtain ⟨x,hx,hxG⟩ := heat_flow h hh κ
-  have hxc : Continuous x := continuous_iff_continuousAt.mpr fun t => (hx t).continuousAt
-  have hC := C1_of_hasDerivAt h hh 1 T x _ hx
-    (((lapOp h hh 1).continuous.comp hxc).const_smul κ)
-  refine C1Path_congr h 1 T _ _ _ _ hC (fun t ht => (hxG t ht.1).2) (fun t ht => ?_)
-  dsimp only
-  rw [coe_LE_smul h hh, coe_lapOp h hh, (hxG t ht.1).2]
+  let N : ℝ × ℝ → ℂ := fun z => heatMultiplier h κ z.1 z.2
+  let N' : ℝ × ℝ → ℂ := fun z => (κ : ℂ) * (-((w h z.2 : ℝ) : ℂ) ^ 2 * N z)
+  have hN : ContDiff ℝ 2 N := heat_contDiff_joint h κ
+  have hN' : ContDiff ℝ 2 N' := contDiff_const.mul ((w_sq_contDiff_joint h).mul hN)
+  have pN (t : ℝ) : Function.Periodic (fun y => N (t, y)) (2 * Real.pi / h) :=
+    heatMultiplier_periodic h hh κ t
+  have pN' (t : ℝ) : Function.Periodic (fun y => N' (t, y)) (2 * Real.pi / h) := fun y =>
+    congrArg ((κ : ℂ) * ·) (w_sq_periodic h hh _ (pN t) y)
+  have key := kernel_C1 h hh N N' hN hN' pN pN' (fun t y => heatMultiplier_deriv h κ y t) T
+  have e : (fun t => inverseF h (fun y => N' (t, y))) =
+      fun t => (κ : ℂ) • laplacian h (G h κ t) := by
+    funext t
+    simp only [N', inverseF_const_mul]
+    rw [G, laplacian_inverseF h hh _ (slice_contDiff _ hN t).continuous]
+  rw [e] at key
+  exact key
 
 theorem heat_exists (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p)
     (T κ : ℝ) (hT : 0 < T) (hk : 0 < κ) (f : Seq) (hf : InSeq h p f) :
@@ -184,11 +198,7 @@ theorem heat_mass_positive (hh : 0 < h) (κ t : ℝ) (hk : 0 < κ) (ht : 0 ≤ t
   have hG : InSeq h 1 (G h κ t) := smooth_periodic_inverse_l1 h hh (heatMultiplier h κ t)
     (heatMultiplier_contDiff h κ t) (heatMultiplier_periodic h hh κ t)
   have hmass : pairing h (G h κ t) (fun _ => 1) = 1 := by
-    -- Fourier reconstruction gives F h G 0 = heatMultiplier h κ t 0 = 1.
-    -- The normalization bridge for reverse inversion remains to be proved.
-    obtain ⟨x,_,hx⟩ := heat_flow h hh κ
-    have hF := (hx t ht).1 0
-    rw [(hx t ht).2] at hF
+    have hF := congrFun (heat_kernel_transform h hh κ t) 0
     simpa [F, pairing, phase, character, heatMultiplier, w] using hF
   refine ⟨hmass,?_⟩
   have hn (n : ℤ) : ‖G h κ t n‖ = (G h κ t n).re := by
@@ -258,14 +268,10 @@ theorem heat_mixed_bound' (hh : 0 < h) (κ t : ℝ) (hk : 0 < κ) (ht : 0 ≤ t)
   exact ⟨h1,h2,ENNReal.mul_lt_top hG.2 hf.2⟩
 
 /-- Transform-side solution of the heat problem. -/
-theorem heat_spectral (hh : 0 < h) (κ t : ℝ) (ht : 0 ≤ t) (f : Seq) (hf : InSeq h 1 f) :
-    F h (G h κ t) = heatMultiplier h κ t ∧
+theorem heat_spectral (hh : 0 < h) (κ t : ℝ) (f : Seq) (hf : InSeq h 1 f) :
     H h (heatSolution h κ f t) = heatMultiplier h κ t * H h f := by
-  obtain ⟨x,_,hx⟩ := heat_flow h hh κ
-  have e : F h (G h κ t) = heatMultiplier h κ t := by
-    rw [← (hx t ht).2]; exact funext (hx t ht).1
   have hG := (kernel_even_and_l1 h hh 1 κ t one_pos).2.2.2.2.2
-  exact ⟨e, by rw [heatSolution, factorization h hh _ _ hG hf, e]⟩
+  rw [heatSolution, factorization h hh _ _ hG hf, heat_kernel_transform h hh]
 
 end
 

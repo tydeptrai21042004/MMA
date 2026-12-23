@@ -5,7 +5,7 @@ This repository contains the Lean 4 formalization that accompanies the paper
 > **Boundedness of the h-Hartley-Fourier Convolution Operator on l_p(T_h) Spaces and Applications**
 > Tran Kim Huong, Hanoi University of Science and Technology (HUST), Hanoi, Vietnam
 
-The paper refers to this repository in its section "Formal verification".
+The paper refers to this repository in its declarations, under "Code availability".
 
 The paper studies the convolution `f ⋆ g` on the lattice `T_h = hℤ` that satisfies
 `H(f ⋆ g) = (F f)(H g)`, where `F` and `H` are the discrete Fourier and Hartley transforms. It proves
@@ -25,9 +25,9 @@ namespace `HFLean.Paper`.
 | Proposition 2.1 (Plancherel) | `proposition_2_1` | [`Fourier/HausdorffYoung`](HFLean/Fourier/HausdorffYoung.lean) |
 | Definition 2.2 (the convolution) | `star` | [`Defs/Basic`](HFLean/Defs/Basic.lean) |
 | Theorem 2.3 (bound on l_1, factorization, inversion) | `theorem_2_3` | [`Convolution/L1`](HFLean/Convolution/L1.lean) |
-| Formulas (2.6a), (2.6b) | `formulas_2_6` | [`Convolution/Algebra`](HFLean/Convolution/Algebra.lean) |
+| Formulas (2.6), (2.7) | `formulas_2_6_2_7` | [`Convolution/Algebra`](HFLean/Convolution/Algebra.lean) |
 | Property 1 (algebraic properties) | `property_1` | [`Convolution/Algebra`](HFLean/Convolution/Algebra.lean) |
-| Remark 2, formula (2.6c) (module structure) | `module_structure` | [`Convolution/Algebra`](HFLean/Convolution/Algebra.lean) |
+| Remark 2 (module structure) | `module_structure` | [`Convolution/Algebra`](HFLean/Convolution/Algebra.lean) |
 | Property 2 (Titchmarsh-type theorem) | `property_2` | [`Convolution/Titchmarsh`](HFLean/Convolution/Titchmarsh.lean) |
 | Algorithm 1 (exactness) | `algorithm_1` | [`Convolution/Algorithm`](HFLean/Convolution/Algorithm.lean) |
 | Theorem 3.1 (Young-type theorem) | `theorem_3_1` | [`Convolution/Young`](HFLean/Convolution/Young.lean) |
@@ -40,8 +40,9 @@ namespace `HFLean.Paper`.
 | Theorem 5.1 (wave equation) | `theorem_5_1` | [`Equations/Wave`](HFLean/Equations/Wave.lean) |
 | Theorem 5.2 (heat equation) | `theorem_5_2` | [`Equations/Heat`](HFLean/Equations/Heat.lean) |
 
-The remarks, the definitions and the proofs that differ from the paper are listed in
-[`docs/paper-to-lean.md`](docs/paper-to-lean.md). For example, Theorem 3.4 reads
+The proofs of Theorem 3.1, Lemma 3.3, Lemma 4.1, Theorem 4.3, Theorem 5.1 and Theorem 5.2 follow the
+proofs in the paper; [`docs/paper-to-lean.md`](docs/paper-to-lean.md) describes this correspondence and
+lists the definitions and the remarks. For example, Theorem 3.4 reads
 
 ```lean
 theorem theorem_3_4 (hh : 0 < h) (q : Exponent) (hq : 1 ≤ q) :
@@ -63,7 +64,7 @@ lake env lean scripts/CheckAxioms.lean   # check the axioms
 The last command should print
 
 ```
-315 theorems checked; axioms used: [propext, Quot.sound, Classical.choice]
+357 theorems checked; axioms used: [propext, Quot.sound, Classical.choice]
 ```
 
 The project uses Lean 4.19.0 and mathlib v4.19.0; all dependency versions are fixed in
@@ -81,19 +82,21 @@ HFLean/
 │   ├── Transforms.lean      transforms, inversion formulas, extensions
 │   ├── Parseval.lean        Parseval's identity
 │   ├── Extension.lean       extensions to l_p, converse Hölder inequality
-│   ├── Interpolation.lean   Hausdorff-Young for 1 < p < 2
+│   ├── RieszThorin.lean     the Riesz-Thorin interpolation theorem
 │   ├── HausdorffYoung.lean  Proposition 2.1 and Section 4
 │   └── Duality.lean         dual spaces
 ├── Convolution/
 │   ├── L1.lean              Theorem 2.3
 │   ├── OrdinaryYoung.lean   the classical discrete Young inequality
+│   ├── Truncation.lean      finitely supported sequences and their density
 │   ├── Algebra.lean         Property 1 and the module structure
 │   ├── Young.lean           Section 3
 │   ├── Algorithm.lean       Algorithm 1
 │   └── Titchmarsh.lean      Property 2
 └── Equations/
     ├── Multipliers.lean     Laplacian, kernels, initial value problems
-    ├── Evolution.lean       linear evolution equations in l_p
+    ├── Evolution.lean       linear evolution equations in l_p, uniqueness
+    ├── Kernels.lean         integration by parts, regularity in time of the kernels
     ├── Wave.lean            Theorem 5.1
     └── Heat.lean            Theorem 5.2
 ```

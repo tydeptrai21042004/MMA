@@ -354,8 +354,25 @@ theorem w_contDiff : ContDiff ℝ 2 (w h) := by
   exact contDiff_const.mul (Real.contDiff_sin.comp
     ((contDiff_id.mul contDiff_const).div_const _))
 
-/-- The removable singularity of sin(z)/z is treated using dslope rather
-than differentiating a piecewise expression at its singular points. -/
+/-- The removable singularity of `sin z / z` is treated by `dslope`. -/
+theorem waveSin_eq (c t : ℝ) :
+    waveSin h c t = fun y => (t : ℂ) * dslope Complex.sin 0 ((c*w h y*t : ℝ) : ℂ) := by
+  funext y
+  by_cases ht : t = 0
+  · subst t; simp [waveSin]
+  by_cases hy : c*w h y = 0
+  · simp [waveSin,hy,Complex.deriv_sin]
+  · have hz : (↑(c*w h y*t) : ℂ) ≠ 0 := by exact_mod_cast mul_ne_zero hy ht
+    simp only [waveSin, if_neg hy,dslope_of_ne _ hz,slope_def_field,
+      Complex.sin_zero,sub_zero]
+    rw [← Complex.ofReal_sin]
+    push_cast
+    have hyC : (↑(c*w h y) : ℂ) ≠ 0 := by exact_mod_cast hy
+    have htC : (t : ℂ) ≠ 0 := by exact_mod_cast ht
+    push_cast at hyC
+    field_simp
+    ring
+
 theorem waveSin_contDiff (c t : ℝ) : ContDiff ℝ 2 (waveSin h c t) := by
   let s : ℂ → ℂ := dslope Complex.sin 0
   have hs : Differentiable ℂ s := by
@@ -366,23 +383,7 @@ theorem waveSin_contDiff (c t : ℝ) : ContDiff ℝ 2 (waveSin h c t) := by
   have hw : ContDiff ℝ 2 (fun y : ℝ => ((c*w h y*t : ℝ) : ℂ)) := by
     exact Complex.ofRealCLM.contDiff.comp
       ((contDiff_const.mul (w_contDiff h)).mul contDiff_const)
-  have he : waveSin h c t = fun y => (t : ℂ) * s (↑(c*w h y*t) : ℂ) := by
-    funext y
-    by_cases ht : t = 0
-    · subst t; simp [waveSin]
-    by_cases hy : c*w h y = 0
-    · simp [waveSin,hy,s,Complex.deriv_sin]
-    · have hz : (↑(c*w h y*t) : ℂ) ≠ 0 := by exact_mod_cast mul_ne_zero hy ht
-      simp only [waveSin, if_neg hy,s,dslope_of_ne _ hz,slope_def_field,
-        Complex.sin_zero,sub_zero]
-      rw [← Complex.ofReal_sin]
-      push_cast
-      have hyC : (↑(c*w h y) : ℂ) ≠ 0 := by exact_mod_cast hy
-      have htC : (t : ℂ) ≠ 0 := by exact_mod_cast ht
-      push_cast at hyC
-      field_simp
-      ring
-  rw [he]
+  rw [waveSin_eq h c t]
   exact contDiff_const.mul (hs'.comp hw)
 
 theorem waveCos_periodic (hh : 0 < h) (c t : ℝ) :

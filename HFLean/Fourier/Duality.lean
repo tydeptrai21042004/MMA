@@ -84,7 +84,7 @@ theorem finite_p_dual (hh : 0 < h) (p q : Exponent) (hp : p < ⊤)
     have hg : InSeq h q g := by
       refine ⟨seq_measurable h _, (norming h hh p q he hp.ne g C fun a ha => ?_).trans_lt hC⟩
       rw [← hfin a ha, ← ofReal_norm_eq_enorm]
-      exact hb a (finSupp_mem h hh p hp1 a ha)
+      exact hb a (finSupp_mem h hh p a ha)
     refine ⟨hg, fun f hf => ?_⟩
     have ht := trunc_norm_tendsto h hh p hp1 hp.ne f hf
     have hsub (a b : Seq) (ha : InSeq h p a) (hb' : InSeq h p b) : L (a-b) = L a - L b := by
@@ -245,7 +245,7 @@ theorem dual_norm (hh : 0 < h) (p q : Exponent) (hp : p < ⊤) (he : conjugate p
   apply norming h hh p q he hp.ne
   intro a ha
   rw [← ofReal_norm_eq_enorm]
-  exact hC a (finSupp_mem h hh p he.1 a ha)
+  exact hC a (finSupp_mem h hh p a ha)
 
 end
 

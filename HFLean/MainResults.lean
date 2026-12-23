@@ -61,7 +61,7 @@ theorem inversion_formulas (hh : 0 < h) (f : Seq) (hf : InSeq h 1 f) :
 theorem proposition_2_1 (hh : 0 < h) : Plancherel h (H h) :=
   hartley_plancherel h hh
 
-/-- **Remark after Proposition 2.1.** The Fourier transform in terms of the Hartley transform,
+/-- **Remark 1.** The Fourier transform in terms of the Hartley transform,
 and the Plancherel theorem for the Fourier transform. -/
 theorem fourier_remark (hh : 0 < h) :
     (∀ f, InSeq h 1 f → ∀ y,
@@ -81,8 +81,8 @@ theorem theorem_2_3 (hh : 0 < h) :
   ⟨fun f g hf hg => ⟨(l1_bound h hh f g hf hg).2.1, (l1_bound h hh f g hf hg).2.2,
     factorization h hh f g hf hg, convolution_inversion h hh f g hf hg⟩, l1_sharp h hh⟩
 
-/-- **Formulas (2.6a) and (2.6b).** The parity and conjugation formulas. -/
-theorem formulas_2_6 (hh : 0 < h) (p q r : Exponent) (he : youngExponents p q r)
+/-- **Formulas (2.6) and (2.7).** The parity and conjugation formulas. -/
+theorem formulas_2_6_2_7 (hh : 0 < h) (p q r : Exponent) (he : youngExponents p q r)
     (f g : Seq) (hf : InSeq h p f) (hg : InSeq h q g) :
     star h f g = conv h (evenPart f) g + Complex.I • reflect (conv h (oddPart f) g) ∧
     star h f g = Jinv (conv h f (J g)) :=
@@ -103,7 +103,7 @@ theorem property_1 (hh : 0 < h) :
       star_bilinear h hh 1 1 1 (by simp [youngExponents, recip]) f f' g g' hf hf' hg hg' a b,
     noncommutative h hh, nonassociative h hh, left_identity h hh, no_two_sided_identity h hh⟩
 
-/-- **Remark on the module structure.** The module law, the contractive action in the norm
+/-- **Remark 2.** The module law, the contractive action in the norm
 `‖J f‖_q`, and the equivalence of that norm with the usual one. Completeness is
 `HFLean.module_complete`. -/
 theorem module_structure (hh : 0 < h) (q : Exponent) (hq : 1 ≤ q) (a b f : Seq)
@@ -154,7 +154,7 @@ theorem lemma_3_3 (hh : 0 < h) (s : Exponent) (hs : 1 ≤ s) :
     exactOperatorNorm h s Jinv (twoPower |recip s - 1 / 2|) :=
   J_norm h hh s hs
 
-/-- **The improved Young-type inequality** that follows Lemma 3.3. -/
+/-- **Estimate (3.10)**, the improved Young-type inequality. -/
 theorem improved_young_inequality (hh : 0 < h) (p q r : Exponent) (he : youngExponents p q r) :
     convolutionBound h p q r (twoPower |recip r - 1 / 2| * twoPower |recip q - 1 / 2|) :=
   improved_young h hh p q r he
@@ -175,7 +175,7 @@ theorem lemma_4_1 (hh : 0 < h) (p q : Exponent) (hp : range12 p) (he : conjugate
       seqNorm h q (inverseH h V) ≤ twoPower (recip p - 1 / 2) * freqNorm h p V :=
   ⟨hartley_HY h hh p q hp he, fourier_HY h hh p q hp he, inverse_hartley_HY h hh p q hp he⟩
 
-/-- **Remark after Lemma 4.1.** The Fourier bound is sharp for all `1 ≤ p ≤ 2`, the Hartley bound
+/-- **Remark 4.** The Fourier bound is sharp for all `1 ≤ p ≤ 2`, the Hartley bound
 for `p = 1` and `p = 2`. -/
 theorem sharpness_remark (hh : 0 < h) (p q : Exponent) (hp : range12 p) (he : conjugate p q) :
     (∀ C, HYBound h (F h) p q C → 1 ≤ C) ∧
@@ -219,7 +219,7 @@ theorem theorem_5_1 (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p) (T c : ℝ) (hT :
     fun t => (wave_mixed_bound' h hh c t hc 1 p p (by simp [youngExponents, recip, hp])
       f g hf hg).2⟩
 
-/-- **Remark after Theorem 5.1.** Mixed-norm bounds for the wave equation. The cases of the remark
+/-- **Remark 6.** Mixed-norm bounds for the wave equation. The cases of the remark
 are special choices of the exponents. -/
 theorem wave_remark (hh : 0 < h) (c t : ℝ) (hc : 0 < c) (p q r : Exponent)
     (he : youngExponents p q r) (f g : Seq) (hf : InSeq h q f) (hg : InSeq h q g) :
@@ -257,7 +257,7 @@ theorem heat_kernel (hh : 0 < h) (κ t : ℝ) (hκ : 0 < κ) (ht : 0 ≤ t) :
   ⟨heat_bessel h hh κ t hκ ht, (heat_mass_positive h hh κ t hκ ht).1,
     (heat_mass_positive h hh κ t hκ ht).2.1⟩
 
-/-- **Remark after Theorem 5.2.** Stability and mixed-norm bounds for the heat equation. -/
+/-- **Remark 7.** Stability and mixed-norm bounds for the heat equation. -/
 theorem heat_remark (hh : 0 < h) (κ t : ℝ) (hκ : 0 < κ) (ht : 0 ≤ t) :
     (∀ p : Exponent, 1 ≤ p → ∀ f f', InSeq h p f → InSeq h p f' →
       seqNorm h p (heatSolution h κ f t - heatSolution h κ f' t) ≤ seqNorm h p (f - f')) ∧

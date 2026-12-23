@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tran Kim Huong
 -/
 import HFLean.Convolution.Algebra
-import Mathlib.Analysis.MeanInequalitiesPow
+import HFLean.Convolution.Truncation
+import Mathlib.Analysis.MeanInequalities
+import Mathlib.MeasureTheory.Integral.MeanInequalities
 
 /-!
 # Young-type inequalities and the best constant
@@ -101,31 +103,247 @@ theorem young (hh : 0 < h) (p q r : Exponent) (he : youngExponents p q r) :
         add_le_add (mul_le_mul_right' hnorm.1 _) (mul_le_mul_right' hnorm.2 _)
       _ = _ := by ring
 
-/-- Theorem 3.1: absolute convergence of trilinear pairing and estimate. -/
+/-- Sum over the product lattice after a shift or reflection in each row. -/
+theorem hf_power_sum (q : ℝ) (hq : 1 ≤ q) (g : Seq) (n : ℤ) :
+    (∑' m : ℤ, ‖hfSummand g n m‖ₑ ^ q) ≤ (4 : ℝ≥0∞) ^ q * ∑' m : ℤ, ‖g m‖ₑ ^ q := by
+  have hq0 : 0 ≤ q := by linarith
+  -- convexity of `t ^ q`
+  have hconv (m : ℤ) : ‖hfSummand g n m‖ₑ ^ q ≤ (4 : ℝ≥0∞) ^ (q - 1) *
+      (‖g (n-m)‖ₑ ^ q + ‖g (n+m)‖ₑ ^ q + ‖g (-n-m)‖ₑ ^ q + ‖g (-n+m)‖ₑ ^ q) := by
+    refine (ENNReal.rpow_le_rpow (hfSummand_enorm g n m) hq0).trans ?_
+    have := ENNReal.rpow_sum_le_const_mul_sum_rpow (Finset.univ : Finset (Fin 4))
+      ![‖g (n-m)‖ₑ, ‖g (n+m)‖ₑ, ‖g (-n-m)‖ₑ, ‖g (-n+m)‖ₑ] hq
+    simpa [Fin.sum_univ_four] using this
+  -- changes of variables
+  let G : ℤ → ℝ≥0∞ := fun k => ‖g k‖ₑ ^ q
+  have e₁ : (∑' m : ℤ, G (n-m)) = ∑' k, G k := (Equiv.subLeft n).tsum_eq G
+  have e₂ : (∑' m : ℤ, G (n+m)) = ∑' k, G k := (Equiv.addLeft n).tsum_eq G
+  have e₃ : (∑' m : ℤ, G (-n-m)) = ∑' k, G k := (Equiv.subLeft (-n)).tsum_eq G
+  have e₄ : (∑' m : ℤ, G (-n+m)) = ∑' k, G k := (Equiv.addLeft (-n)).tsum_eq G
+  calc
+    _ ≤ ∑' m : ℤ, (4 : ℝ≥0∞) ^ (q - 1) * (G (n-m) + G (n+m) + G (-n-m) + G (-n+m)) :=
+      ENNReal.tsum_le_tsum hconv
+    _ = (4 : ℝ≥0∞) ^ (q - 1) * (4 * ∑' k, G k) := by
+      rw [ENNReal.tsum_mul_left, ENNReal.tsum_add, ENNReal.tsum_add, ENNReal.tsum_add,
+        e₁, e₂, e₃, e₄]
+      ring
+    _ = _ := by
+      rw [← mul_assoc]
+      congr 1
+      nth_rewrite 2 [← ENNReal.rpow_one 4]
+      rw [← ENNReal.rpow_add _ _ (by norm_num) (by norm_num), sub_add_cancel]
+
+/-- The same sum over the columns of the product lattice. -/
+theorem hf_power_sum' (q : ℝ) (hq : 1 ≤ q) (g : Seq) (m : ℤ) :
+    (∑' n : ℤ, ‖hfSummand g n m‖ₑ ^ q) ≤ (4 : ℝ≥0∞) ^ q * ∑' n : ℤ, ‖g n‖ₑ ^ q := by
+  have hq0 : 0 ≤ q := by linarith
+  have hconv (n : ℤ) : ‖hfSummand g n m‖ₑ ^ q ≤ (4 : ℝ≥0∞) ^ (q - 1) *
+      (‖g (n-m)‖ₑ ^ q + ‖g (n+m)‖ₑ ^ q + ‖g (-n-m)‖ₑ ^ q + ‖g (-n+m)‖ₑ ^ q) := by
+    refine (ENNReal.rpow_le_rpow (hfSummand_enorm g n m) hq0).trans ?_
+    have := ENNReal.rpow_sum_le_const_mul_sum_rpow (Finset.univ : Finset (Fin 4))
+      ![‖g (n-m)‖ₑ, ‖g (n+m)‖ₑ, ‖g (-n-m)‖ₑ, ‖g (-n+m)‖ₑ] hq
+    simpa [Fin.sum_univ_four] using this
+  let G : ℤ → ℝ≥0∞ := fun k => ‖g k‖ₑ ^ q
+  have e₁ : (∑' n : ℤ, G (n-m)) = ∑' k, G k := (Equiv.subRight m).tsum_eq G
+  have e₂ : (∑' n : ℤ, G (n+m)) = ∑' k, G k := (Equiv.addRight m).tsum_eq G
+  have e₃ : (∑' n : ℤ, G (-n-m)) = ∑' k, G k :=
+    ((Equiv.neg ℤ).trans (Equiv.subRight m)).tsum_eq G
+  have e₄ : (∑' n : ℤ, G (-n+m)) = ∑' k, G k :=
+    ((Equiv.neg ℤ).trans (Equiv.addRight m)).tsum_eq G
+  calc
+    _ ≤ ∑' n : ℤ, (4 : ℝ≥0∞) ^ (q - 1) * (G (n-m) + G (n+m) + G (-n-m) + G (-n+m)) :=
+      ENNReal.tsum_le_tsum hconv
+    _ = (4 : ℝ≥0∞) ^ (q - 1) * (4 * ∑' k, G k) := by
+      rw [ENNReal.tsum_mul_left, ENNReal.tsum_add, ENNReal.tsum_add, ENNReal.tsum_add,
+        e₁, e₂, e₃, e₄]
+      ring
+    _ = _ := by
+      rw [← mul_assoc]
+      congr 1
+      nth_rewrite 2 [← ENNReal.rpow_one 4]
+      rw [← ENNReal.rpow_add _ _ (by norm_num) (by norm_num), sub_add_cancel]
+
+/-- Hölder's inequality for three functions on the product lattice, with exponents `p₁, q₁, r₁`
+satisfying `1/p₁ + 1/q₁ + 1/r₁ = 1`. -/
+theorem holder_three (a b c : ℝ) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) (he : a + b + c = 1)
+    (F G H : ℤ × ℤ → ℝ≥0∞) :
+    (∑' z, F z * G z * H z) ≤ (∑' z, F z ^ a⁻¹) ^ a * (∑' z, G z ^ b⁻¹) ^ b *
+      (∑' z, H z ^ c⁻¹) ^ c := by
+  have := ENNReal.lintegral_prod_norm_pow_le (μ := (Measure.count : Measure (ℤ × ℤ)))
+    (Finset.univ : Finset (Fin 3)) (f := ![fun z => F z ^ a⁻¹, fun z => G z ^ b⁻¹,
+      fun z => H z ^ c⁻¹]) (fun i _ => (measurable_of_countable _).aemeasurable)
+    (p := ![a, b, c]) (by simpa [Fin.sum_univ_three] using he)
+    (by intro i _; fin_cases i <;> simp [ha.le, hb.le, hc.le])
+  simpa [lintegral_count, Fin.prod_univ_three, ← ENNReal.rpow_mul, ha.ne', hb.ne', hc.ne']
+    using this
+
+/-- **Theorem 3.1.** The proof follows the paper: the summand is written as the product `F G H` of
+three functions on `T_h × T_h`, their norms are computed as in (3.3)-(3.5), and Hölder's inequality
+for three functions is applied. -/
 theorem young_trilinear (hh : 0 < h) (p q r : Exponent)
     (hp : 1 < p) (hq : 1 < q) (hr : 1 < r)
-    (_hp' : p < ⊤) (_hq' : q < ⊤) (hr' : r < ⊤)
+    (hp' : p < ⊤) (hq' : q < ⊤) (hr' : r < ⊤)
     (he : recip p + recip q + recip r = 2)
     (f g k : Seq) (hf : InSeq h p f) (hg : InSeq h q g) (hk : InSeq h r k) :
     Summable (fun n : ℤ => ‖star h f g n * k n‖) ∧
     ENNReal.ofReal ‖pairing h (star h f g) k‖ ≤
       2 * seqNorm h p f * seqNorm h q g * seqNorm h r k := by
-  let t : Exponent := (ENNReal.ofReal (1-recip r))⁻¹
-  have hR : 1 ≤ r.toReal := by simpa using ENNReal.toReal_mono hr'.ne hr.le
-  have hrec : recip r ≤ 1 := inv_le_one_of_one_le₀ hR
-  have hrec' : 0 ≤ recip r := inv_nonneg.mpr ENNReal.toReal_nonneg
-  have ht : 1 ≤ t := by
-    dsimp [t]
-    rw [← ENNReal.inv_le_inv, inv_inv, inv_one]
-    simpa using ENNReal.ofReal_le_ofReal (show 1-recip r ≤ 1 by linarith)
-  have ht' : recip t = 1-recip r := by
-    rw [recip_toReal_inv]
-    simp [t, ENNReal.toReal_ofReal (sub_nonneg.mpr hrec)]
-  have hpc : youngExponents p q t := ⟨hp.le,hq.le,ht,by rw [ht']; linarith⟩
-  have htc : conjugate t r := ⟨ht,hr.le,by rw [ht']; ring⟩
-  obtain ⟨_,hm,hn⟩ := young h hh p q t hpc f g hf hg
-  obtain ⟨hs,hb⟩ := pairing_bound h hh t r htc (star h f g) k hm hk
-  exact ⟨hs, hb.trans (mul_le_mul_right' hn _)⟩
+  have hh0 : ENNReal.ofReal h ≠ 0 := by simp [hh]
+  have hht : ENNReal.ofReal h ≠ ⊤ := ENNReal.ofReal_ne_top
+  have hreal (s : Exponent) (h1 : 1 < s) (h2 : s < ⊤) : 1 < s.toReal ∧ 0 < recip s ∧ recip s < 1 := by
+    have h3 : 1 < s.toReal := by simpa using (ENNReal.toReal_lt_toReal (by norm_num) h2.ne).mpr h1
+    exact ⟨h3, inv_pos.mpr (by linarith), inv_lt_one_of_one_lt₀ h3⟩
+  obtain ⟨hP, hp0, hp1⟩ := hreal p hp hp'
+  obtain ⟨hQ, hq0, hq1⟩ := hreal q hq hq'
+  obtain ⟨hR, hr0, hr1⟩ := hreal r hr hr'
+  set P := p.toReal with hPd
+  set Q := q.toReal with hQd
+  set R := r.toReal with hRd
+  -- `a = 1/p₁`, `b = 1/q₁`, `c = 1/r₁`
+  set a : ℝ := 1 - recip p with had
+  set b : ℝ := 1 - recip q with hbd
+  set c : ℝ := 1 - recip r with hcd
+  have ha : 0 < a := by linarith
+  have hb : 0 < b := by linarith
+  have hc : 0 < c := by linarith
+  have habc : a + b + c = 1 := by linarith
+  have hPr : P * recip p = 1 := mul_inv_cancel₀ (by linarith)
+  have hQr : Q * recip q = 1 := mul_inv_cancel₀ (by linarith)
+  have hRr : R * recip r = 1 := mul_inv_cancel₀ (by linarith)
+  let F : ℤ × ℤ → ℝ≥0∞ := fun z => ‖hfSummand g z.1 z.2‖ₑ ^ (Q * a) * ‖k z.1‖ₑ ^ (R * a)
+  let G : ℤ × ℤ → ℝ≥0∞ := fun z => ‖f z.2‖ₑ ^ (P * b) * ‖k z.1‖ₑ ^ (R * b)
+  let H : ℤ × ℤ → ℝ≥0∞ := fun z => ‖f z.2‖ₑ ^ (P * c) * ‖hfSummand g z.1 z.2‖ₑ ^ (Q * c)
+  -- formula (3.2)
+  have hFGH (z : ℤ × ℤ) : F z * G z * H z =
+      ‖f z.2‖ₑ * ‖hfSummand g z.1 z.2‖ₑ * ‖k z.1‖ₑ := by
+    have hP0 : 0 < P := by linarith
+    have hQ0 : 0 < Q := by linarith
+    have hR0 : 0 < R := by linarith
+    have n (x : ℝ≥0∞) (s t : ℝ) (hs : 0 < s) (ht : 0 < t) (hst : s + t = 1) :
+        x ^ s * x ^ t = x := by
+      rw [← ENNReal.rpow_add_of_nonneg _ _ hs.le ht.le, hst, ENNReal.rpow_one]
+    have n1 := n (‖f z.2‖ₑ) (P*b) (P*c) (by positivity) (by positivity) (by
+      rw [← mul_add, show b + c = recip p by linarith, hPr])
+    have n2 := n (‖hfSummand g z.1 z.2‖ₑ) (Q*a) (Q*c) (by positivity) (by positivity) (by
+      rw [← mul_add, show a + c = recip q by linarith, hQr])
+    have n3 := n (‖k z.1‖ₑ) (R*a) (R*b) (by positivity) (by positivity) (by
+      rw [← mul_add, show a + b = recip r by linarith, hRr])
+    calc
+      _ = (‖f z.2‖ₑ ^ (P*b) * ‖f z.2‖ₑ ^ (P*c)) * (‖hfSummand g z.1 z.2‖ₑ ^ (Q*a) *
+          ‖hfSummand g z.1 z.2‖ₑ ^ (Q*c)) * (‖k z.1‖ₑ ^ (R*a) * ‖k z.1‖ₑ ^ (R*b)) := by
+        simp only [F, G, H]; ring
+      _ = _ := by rw [n1, n2, n3]
+  let Sf := ∑' m : ℤ, ‖f m‖ₑ ^ P
+  let Sg := ∑' m : ℤ, ‖g m‖ₑ ^ Q
+  let Sk := ∑' m : ℤ, ‖k m‖ₑ ^ R
+  have hpow (x y : ℝ≥0∞) (s t d : ℝ) (hd : 0 < d) :
+      (x ^ (s * d) * y ^ (t * d)) ^ d⁻¹ = x ^ s * y ^ t := by
+    rw [ENNReal.mul_rpow_of_nonneg _ _ (inv_pos.mpr hd).le, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
+      mul_assoc, mul_assoc, mul_inv_cancel₀ hd.ne', mul_one, mul_one]
+  -- estimate (3.3)
+  have hF : (∑' z, F z ^ a⁻¹) ≤ (4 : ℝ≥0∞) ^ Q * Sg * Sk := by
+    simp only [F]
+    simp_rw [hpow _ _ _ _ a ha]
+    rw [ENNReal.tsum_prod (f := fun n m => ‖hfSummand g n m‖ₑ ^ Q * ‖k n‖ₑ ^ R)]
+    simp_rw [ENNReal.tsum_mul_right]
+    rw [← ENNReal.tsum_mul_left]
+    exact ENNReal.tsum_le_tsum fun n => mul_le_mul_right' (hf_power_sum Q hQ.le g n) _
+  -- formula (3.5)
+  have hG : (∑' z, G z ^ b⁻¹) = Sf * Sk := by
+    simp only [G]
+    simp_rw [hpow _ _ _ _ b hb]
+    rw [ENNReal.tsum_prod (f := fun n m => ‖f m‖ₑ ^ P * ‖k n‖ₑ ^ R)]
+    simp_rw [ENNReal.tsum_mul_right]
+    rw [ENNReal.tsum_mul_left]
+  -- estimate (3.4)
+  have hH : (∑' z, H z ^ c⁻¹) ≤ Sf * ((4 : ℝ≥0∞) ^ Q * Sg) := by
+    simp only [H]
+    simp_rw [hpow _ _ _ _ c hc]
+    rw [ENNReal.tsum_prod (f := fun n m => ‖f m‖ₑ ^ P * ‖hfSummand g n m‖ₑ ^ Q), ENNReal.tsum_comm]
+    simp_rw [ENNReal.tsum_mul_left]
+    rw [← ENNReal.tsum_mul_right]
+    exact ENNReal.tsum_le_tsum fun m => mul_le_mul_left' (hf_power_sum' Q hQ.le g m) _
+  -- the norms in terms of the sums
+  have hnorm (s : Exponent) (h1 : 1 < s) (h2 : s < ⊤) (x : Seq) :
+      seqNorm h s x = ENNReal.ofReal h ^ recip s * (∑' m : ℤ, ‖x m‖ₑ ^ s.toReal) ^ recip s := by
+    have h0 : s ≠ 0 := (zero_lt_one.trans h1).ne'
+    have hs := ENNReal.toReal_pos h0 h2.ne
+    rw [← ENNReal.mul_rpow_of_nonneg _ _ (recip_nonneg s), ← weighted_rpow_sum h s h0 h2.ne,
+      ← ENNReal.rpow_mul, recip, mul_inv_cancel₀ hs.ne', ENNReal.rpow_one]
+  -- estimate (3.6)
+  let N := seqNorm h p f * seqNorm h q g * seqNorm h r k
+  have hN : ENNReal.ofReal h ^ (2 : ℝ) * (Sf ^ recip p * Sg ^ recip q * Sk ^ recip r) = N := by
+    simp only [N]
+    rw [hnorm p hp hp' f, hnorm q hq hq' g, hnorm r hr hr' k, ← he,
+      ENNReal.rpow_add _ _ hh0 hht, ENNReal.rpow_add _ _ hh0 hht]
+    ring
+  have hsum : (∑' z, F z * G z * H z) ≤ 4 * (Sf ^ recip p * Sg ^ recip q * Sk ^ recip r) := by
+    refine (holder_three a b c ha hb hc habc F G H).trans ?_
+    rw [hG]
+    refine (mul_le_mul' (mul_le_mul_right' (ENNReal.rpow_le_rpow hF ha.le) _)
+      (ENNReal.rpow_le_rpow hH hc.le)).trans_eq ?_
+    have m (x : ℝ≥0∞) (s t : ℝ) (hs : 0 < s) (ht : 0 < t) : x ^ s * x ^ t = x ^ (s + t) :=
+      (ENNReal.rpow_add_of_nonneg _ _ hs.le ht.le).symm
+    simp only [ENNReal.mul_rpow_of_nonneg _ _ ha.le, ENNReal.mul_rpow_of_nonneg _ _ hb.le,
+      ENNReal.mul_rpow_of_nonneg _ _ hc.le]
+    calc
+      _ = (((4 : ℝ≥0∞) ^ Q) ^ a * ((4 : ℝ≥0∞) ^ Q) ^ c) * ((Sf ^ b * Sf ^ c) * (Sg ^ a * Sg ^ c) *
+          (Sk ^ a * Sk ^ b)) := by ring
+      _ = _ := by
+        rw [m _ a c ha hc, m _ b c hb hc, m _ a c ha hc, m _ a b ha hb,
+          show a + c = recip q by linarith, show b + c = recip p by linarith,
+          show a + b = recip r by linarith, ← ENNReal.rpow_mul, hQr, ENNReal.rpow_one]
+  have hNt : N < ⊤ := ENNReal.mul_lt_top (ENNReal.mul_lt_top hf.2 hg.2) hk.2
+  have hfin : (∑' z, F z * G z * H z) < ⊤ := by
+    refine hsum.trans_lt (ENNReal.mul_lt_top (by norm_num) ?_)
+    rw [lt_top_iff_ne_top]
+    intro hc
+    rw [hc, ENNReal.mul_top (by simp [ENNReal.rpow_eq_zero_iff, hh])] at hN
+    exact hNt.ne hN.symm
+  -- the double sum controls the pairing
+  have hdouble : (∑' z, F z * G z * H z) =
+      ∑' n : ℤ, (∑' m : ℤ, ‖f m * hfSummand g n m‖ₑ) * ‖k n‖ₑ := by
+    simp_rw [hFGH]
+    rw [ENNReal.tsum_prod (f := fun n m => ‖f m‖ₑ * ‖hfSummand g n m‖ₑ * ‖k n‖ₑ)]
+    simp_rw [ENNReal.tsum_mul_right, enorm_mul]
+  have hc2 : ‖(h : ℂ) / 2‖ₑ = ENNReal.ofReal h / 2 := by
+    rw [← ofReal_norm_eq_enorm, norm_div, Complex.norm_real, Real.norm_of_nonneg hh.le]
+    norm_num [ENNReal.ofReal_div_of_pos]
+  have hstar (n : ℤ) : ‖star h f g n‖ₑ ≤
+      ENNReal.ofReal h / 2 * ∑' m : ℤ, ‖f m * hfSummand g n m‖ₑ := by
+    rw [star, enorm_mul, hc2]
+    apply mul_le_mul_left'
+    by_cases ht : mass (fun m => f m * hfSummand g n m) < ⊤
+    · exact enorm_tsum_le_mass _ ht
+    · rw [not_lt, top_le_iff] at ht
+      exact le_top.trans_eq ht.symm
+  have hmass : mass (fun n => star h f g n * k n) ≤
+      ENNReal.ofReal h / 2 * ∑' z, F z * G z * H z := by
+    rw [hdouble, ← ENNReal.tsum_mul_left]
+    apply ENNReal.tsum_le_tsum
+    intro n
+    dsimp only
+    rw [enorm_mul, ← mul_assoc]
+    exact mul_le_mul_right' (hstar n) _
+  have hmt : mass (fun n => star h f g n * k n) < ⊤ :=
+    hmass.trans_lt (ENNReal.mul_lt_top (ENNReal.div_lt_top hht (by norm_num)) hfin)
+  refine ⟨summable_norm_of_mass hmt, ?_⟩
+  rw [pairing, ofReal_norm_eq_enorm, enorm_mul, ← ofReal_norm_eq_enorm, Complex.norm_real,
+    Real.norm_of_nonneg hh.le]
+  calc
+    _ ≤ ENNReal.ofReal h * (ENNReal.ofReal h / 2 *
+        (4 * (Sf ^ recip p * Sg ^ recip q * Sk ^ recip r))) :=
+      mul_le_mul_left' ((enorm_tsum_le_mass _ hmt).trans
+        (hmass.trans (mul_le_mul_left' hsum _))) _
+    _ = 2 * N := by
+      rw [← hN, show (2 : ℝ) = 1 + 1 by norm_num, ENNReal.rpow_add _ _ hh0 hht, ENNReal.rpow_one,
+        show (4 : ℝ≥0∞) = 2 * 2 by norm_num, div_eq_mul_inv]
+      have h2 : (2 : ℝ≥0∞)⁻¹ * 2 = 1 := ENNReal.inv_mul_cancel (by norm_num) (by norm_num)
+      calc
+        _ = ((2 : ℝ≥0∞)⁻¹ * 2) * (2 * (ENNReal.ofReal h * ENNReal.ofReal h *
+            (Sf ^ recip p * Sg ^ recip q * Sk ^ recip r))) := by ring
+        _ = _ := by rw [h2, one_mul]
+    _ = _ := by simp only [N]; ring
 
 theorem young_sup (hh : 0 < h) (p q : Exponent) (he : conjugate p q) :
     convolutionBound h p q ⊤ 2 := by
@@ -158,34 +376,6 @@ theorem J_pair_energy (f : Seq) (n : ℤ) :
   norm_num [Real.rpow_natCast, ← ENNReal.ofReal_add (sq_nonneg _) (sq_nonneg _)]
   exact congrArg ENNReal.ofReal h
 
-theorem Jinv_pair_energy (f : Seq) (n : ℤ) :
-    ‖Jinv f n‖ₑ ^ (2 : ℝ) + ‖Jinv f (-n)‖ₑ ^ (2 : ℝ) =
-      ‖f n‖ₑ ^ (2 : ℝ) + ‖f (-n)‖ₑ ^ (2 : ℝ) := by
-  simpa only [J_Jinv] using (J_pair_energy (Jinv f) n).symm
-
-theorem concave_pair_rpow (x y : ℝ≥0∞) (k : ℝ) (hk : 0 < k) (hk1 : k ≤ 1) :
-    x ^ k + y ^ k ≤ (2 : ℝ≥0∞) ^ (1-k) * (x+y) ^ k := by
-  have h := ENNReal.rpow_add_le_mul_rpow_add_rpow (x ^ k) (y ^ k)
-    (one_le_inv₀ hk |>.mpr hk1)
-  have h' := ENNReal.rpow_le_rpow h hk.le
-  rw [ENNReal.mul_rpow_of_nonneg _ _ hk.le, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
-    ← ENNReal.rpow_mul, ← ENNReal.rpow_mul, mul_inv_cancel₀ hk.ne', ENNReal.rpow_one,
-    ENNReal.rpow_one, inv_mul_cancel₀ hk.ne', ENNReal.rpow_one] at h'
-  rwa [show (k⁻¹-1)*k = 1-k by field_simp] at h'
-
-theorem pair_power_comparison (x y u v : ℝ≥0∞) (k : ℝ) (hk : 0 < k)
-    (he : x+y = u+v) :
-    x ^ k + y ^ k ≤ (2 : ℝ≥0∞) ^ |k-1| * (u^k+v^k) := by
-  by_cases h1 : 1 ≤ k
-  · rw [abs_of_nonneg (sub_nonneg.mpr h1)]
-    exact (ENNReal.add_rpow_le_rpow_add x y h1).trans
-      (he.symm ▸ ENNReal.rpow_add_le_mul_rpow_add_rpow u v h1)
-  · rw [abs_of_nonpos (sub_nonpos.mpr (le_of_not_ge h1)), neg_sub]
-    calc
-      _ ≤ (2 : ℝ≥0∞) ^ (1-k) * (x+y)^k := concave_pair_rpow x y k hk (le_of_not_ge h1)
-      _ = (2 : ℝ≥0∞) ^ (1-k) * (u+v)^k := by rw [he]
-      _ ≤ _ := mul_le_mul_left' (ENNReal.rpow_add_le_add_rpow u v hk.le (le_of_not_ge h1)) _
-
 theorem A_eq_rpow (p : Exponent) : A p = (2 : ℝ≥0∞) ^ |recip p - 1/2| := by
   unfold A twoPower
   change ENNReal.ofReal ((2 : ℝ) ^ |recip p-1/2|) = _
@@ -198,70 +388,128 @@ theorem twoPower_eq (x : ℝ) : twoPower x = (2 : ℝ≥0∞) ^ x := by
   rw [← ENNReal.ofReal_rpow_of_pos (by norm_num : 0 < (2 : ℝ))]
   norm_num
 
-theorem pair_energy_norm_bound (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p) (f g : Seq)
-    (he : ∀ n : ℤ, ‖g n‖ₑ ^ (2 : ℝ) + ‖g (-n)‖ₑ ^ (2 : ℝ) =
-      ‖f n‖ₑ ^ (2 : ℝ) + ‖f (-n)‖ₑ ^ (2 : ℝ)) :
-    seqNorm h p g ≤ A p * seqNorm h p f := by
-  by_cases hpt : p = ⊤
-  · subst p
-    rw [seq_norm_infty h hh g]
-    apply iSup_le
-    intro n
-    rw [ofReal_norm_eq_enorm]
-    apply (ENNReal.rpow_le_rpow_iff (by norm_num : 0 < (2 : ℝ))).mp
-    have hA : A ⊤ ^ (2 : ℝ) = 2 := by
-      rw [A_eq_rpow, ← ENNReal.rpow_mul]
-      norm_num [recip, abs_of_nonneg]
-    rw [ENNReal.mul_rpow_of_nonneg _ _ (by norm_num : 0 ≤ (2 : ℝ)), hA]
-    have hf (m : ℤ) : ‖f m‖ₑ ≤ seqNorm h ⊤ f := by
-      rw [seq_norm_infty h hh]
-      simpa only [ofReal_norm_eq_enorm] using le_iSup (fun n : ℤ => ENNReal.ofReal ‖f n‖) m
-    calc
-      _ ≤ ‖g n‖ₑ ^ (2 : ℝ) + ‖g (-n)‖ₑ ^ (2 : ℝ) := le_self_add
-      _ = _ := he n
-      _ ≤ seqNorm h ⊤ f ^ (2 : ℝ) + seqNorm h ⊤ f ^ (2 : ℝ) :=
-        add_le_add (ENNReal.rpow_le_rpow (hf n) (by norm_num))
-            (ENNReal.rpow_le_rpow (hf (-n)) (by norm_num))
-      _ = _ := by ring
-  have hp0 : p ≠ 0 := ne_of_gt (lt_of_lt_of_le zero_lt_one hp)
-  have hP := ENNReal.toReal_pos hp0 hpt
-  let k : ℝ := p.toReal / 2
-  have hk : 0 < k := by dsimp [k]; positivity
-  have hb (n : ℤ) :
-      ‖g n‖ₑ ^ p.toReal + ‖g (-n)‖ₑ ^ p.toReal ≤
-        (2 : ℝ≥0∞) ^ |k-1| * (‖f n‖ₑ ^ p.toReal + ‖f (-n)‖ₑ ^ p.toReal) := by
-    have h := pair_power_comparison _ _ _ _ k hk (he n)
-    simpa only [← ENNReal.rpow_mul, show (2 : ℝ)*k = p.toReal by dsimp [k]; ring] using h
-  have htot := ENNReal.tsum_le_tsum hb
-  have hr (z : Seq) : (∑' n : ℤ, ‖z (-n)‖ₑ ^ p.toReal) = ∑' n : ℤ, ‖z n‖ₑ ^ p.toReal :=
-    (Equiv.neg ℤ).tsum_eq (fun n => ‖z n‖ₑ ^ p.toReal)
-  rw [ENNReal.tsum_add, ENNReal.tsum_mul_left, ENNReal.tsum_add, hr g, hr f, ← two_mul, ← two_mul]
-      at htot
-  have hsum : (∑' n : ℤ, ‖g n‖ₑ ^ p.toReal) ≤
-      (2 : ℝ≥0∞) ^ |k-1| * (∑' n : ℤ, ‖f n‖ₑ ^ p.toReal) := by
-    have hcomm : (2 : ℝ≥0∞)^|k-1| * (2 * ∑' n : ℤ, ‖f n‖ₑ ^ p.toReal) =
-      2 * ((2 : ℝ≥0∞)^|k-1| * ∑' n : ℤ, ‖f n‖ₑ ^ p.toReal) := by ac_rfl
-    rw [hcomm] at htot
-    exact (ENNReal.mul_le_mul_left (by norm_num : (2 : ℝ≥0∞) ≠ 0) (by norm_num)).mp htot
-  have hA : A p ^ p.toReal = (2 : ℝ≥0∞) ^ |k-1| := by
-    have e : (recip p-1/2)*p.toReal = -(k-1) := by
-      dsimp [recip,k]
-      field_simp
-      ring
-    rw [A_eq_rpow, ← ENNReal.rpow_mul, ← abs_of_nonneg hP.le, ← abs_mul, e, abs_neg]
-  apply (ENNReal.rpow_le_rpow_iff hP).mp
-  rw [ENNReal.mul_rpow_of_nonneg _ _ hP.le,hA,weighted_rpow_sum h p hp0 hpt,
-    weighted_rpow_sum h p hp0 hpt]
-  calc
-    _ ≤ ENNReal.ofReal h * ((2 : ℝ≥0∞) ^ |k-1| * ∑' n : ℤ, ‖f n‖ₑ ^ p.toReal) :=
-      mul_le_mul_left' hsum _
-    _ = _ := by ac_rfl
+theorem Jinv_eq_reflect_J (f : Seq) : Jinv f = reflect (J f) := by
+  funext n
+  simp only [Jinv,reflect,J,evenPart,oddPart,Pi.add_apply,Pi.sub_apply,Pi.smul_apply,smul_eq_mul,
+      neg_neg]
+  ring
 
+/-- `J` is an isometry of `ℓ²`, because the even and odd parts are orthogonal. -/
+theorem J_isometry_two (_hh : 0 < h) (f : Seq) : seqNorm h 2 (J f) = seqNorm h 2 f := by
+  have hsum : (∑' n : ℤ, ‖J f n‖ₑ ^ (2 : ℝ)) = ∑' n : ℤ, ‖f n‖ₑ ^ (2 : ℝ) := by
+    have hr (z : Seq) : (∑' n : ℤ, ‖z (-n)‖ₑ ^ (2 : ℝ)) = ∑' n : ℤ, ‖z n‖ₑ ^ (2 : ℝ) :=
+      (Equiv.neg ℤ).tsum_eq (fun n => ‖z n‖ₑ ^ (2 : ℝ))
+    have h1 := tsum_congr (J_pair_energy f)
+    rw [ENNReal.tsum_add, ENNReal.tsum_add, hr, hr, ← two_mul, ← two_mul] at h1
+    exact (ENNReal.mul_right_inj (by norm_num) (by norm_num)).mp h1
+  apply ENNReal.rpow_left_injective (two_ne_zero : (2 : ℝ) ≠ 0)
+  dsimp only
+  have h2 (z : Seq) := weighted_rpow_sum h 2 (by norm_num) (by norm_num) z
+  simp only [ENNReal.toReal_ofNat] at h2
+  rw [h2, h2, hsum]
+
+/-- The constant `√2`. -/
+def rootTwo : ℝ≥0∞ := (2 : ℝ≥0∞) ^ (1/2 : ℝ)
+
+theorem rootTwo_ne_top : rootTwo ≠ ⊤ := by simp [rootTwo, ENNReal.rpow_eq_top_iff]
+
+theorem ofReal_sqrt_two : ENNReal.ofReal (Real.sqrt 2) = rootTwo := by
+  rw [rootTwo, Real.sqrt_eq_rpow, ← ENNReal.ofReal_rpow_of_pos (by norm_num : (0 : ℝ) < 2)]
+  norm_num
+
+/-- The triangle inequality for `J = (1+i)/2 I + (1-i)/2 R` gives the constant `√2`. -/
+theorem J_triangle (p : Exponent) (hp : 1 ≤ p) (f : Seq) :
+    seqNorm h p (J f) ≤ rootTwo * seqNorm h p f := by
+  have e : J f = ((1 + Complex.I) / 2) • f + ((1 - Complex.I) / 2) • reflect f := by
+    funext n
+    simp only [J, evenPart, oddPart, reflect, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+    ring
+  have hc (z : ℂ) (hz : Complex.normSq z = 2) : ‖z / 2‖ₑ = rootTwo / 2 := by
+    rw [← ofReal_norm_eq_enorm, norm_div, Complex.norm_def, hz, ← ofReal_sqrt_two]
+    norm_num [ENNReal.ofReal_div_of_pos]
+  have h1 : ‖(1 + Complex.I) / 2‖ₑ = rootTwo / 2 :=
+    hc _ (by norm_num [Complex.normSq_apply])
+  have h2 : ‖(1 - Complex.I) / 2‖ₑ = rootTwo / 2 :=
+    hc _ (by norm_num [Complex.normSq_apply])
+  rw [e]
+  calc
+    _ ≤ seqNorm h p (((1 + Complex.I) / 2) • f) + seqNorm h p (((1 - Complex.I) / 2) • reflect f) :=
+      eLpNorm_add_le (seq_measurable h _) (seq_measurable h _) hp
+    _ = rootTwo / 2 * seqNorm h p f + rootTwo / 2 * seqNorm h p f := by
+      simp only [seqNorm, eLpNorm_const_smul, h1, h2]
+      rw [show eLpNorm (reflect f) p (latticeMeasure h) = eLpNorm f p (latticeMeasure h) from
+        reflect_norm h p f]
+    _ = _ := by rw [← add_mul, ENNReal.add_halves]
+
+theorem J_linear : SimpleLinear (latticeMeasure h) J := by
+  refine ⟨fun a b _ _ => ?_, fun c a _ => ?_⟩ <;>
+  · funext n
+    simp only [J, evenPart, oddPart, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+    ring
+
+/-- The upper bound of Lemma 3.3 on finitely supported sequences: Riesz-Thorin interpolation
+between `1, 2` and between `2, ∞`. -/
+theorem J_bound_finite (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p) (hpt : p ≠ ⊤) (f : Seq)
+    (hf : finSupp f) : seqNorm h p (J f) ≤ A p * seqNorm h p f := by
+  have hf' := (simpleFin_iff h hh f).mpr hf
+  have r1 : recip 1 = 1 := by norm_num [recip]
+  have r2 : recip 2 = 1/2 := by norm_num [recip]
+  have r3 : recip ⊤ = 0 := by simp [recip]
+  have hm (a : Seq) : AEStronglyMeasurable (J a) (latticeMeasure h) := seq_measurable h _
+  have b1 (s : Exponent) (hs : 1 ≤ s) (a : Seq) (_ : SimpleFin (latticeMeasure h) a) :
+      eLpNorm (J a) s (latticeMeasure h) ≤ rootTwo * eLpNorm a s (latticeMeasure h) :=
+    J_triangle h s hs a
+  have b2 (a : Seq) (_ : SimpleFin (latticeMeasure h) a) :
+      eLpNorm (J a) 2 (latticeMeasure h) ≤ 1 * eLpNorm a 2 (latticeMeasure h) := by
+    rw [one_mul]; exact (J_isometry_two h hh a).le
+  have h0 := recip_nonneg p
+  have h1 := recip_le_one p hp
+  rw [A_eq_rpow]
+  rcases le_total (1/2) (recip p) with hle | hle
+  · have := riesz_thorin J (J_linear h) 1 2 1 2 p p le_rfl (by norm_num) le_rfl (by norm_num)
+      hp hpt hp hpt (2 - 2 * recip p) (by linarith) (by linarith) (by rw [r1, r2]; ring)
+      (by rw [r1, r2]; ring) rootTwo 1 rootTwo_ne_top (by norm_num) (fun a _ => hm a)
+      (b1 1 le_rfl) b2 f hf'
+    refine this.trans_eq ?_
+    rw [ENNReal.one_rpow, mul_one, rootTwo, ← ENNReal.rpow_mul, abs_of_nonneg (by linarith)]
+    congr 2; ring
+  · have := riesz_thorin J (J_linear h) 2 ⊤ 2 ⊤ p p (by norm_num) le_top (by norm_num) le_top
+      hp hpt hp hpt (1 - 2 * recip p) (by linarith) (by linarith) (by rw [r2, r3]; ring)
+      (by rw [r2, r3]; ring) 1 rootTwo (by norm_num) rootTwo_ne_top (fun a _ => hm a)
+      b2 (b1 ⊤ le_top) f hf'
+    refine this.trans_eq ?_
+    rw [ENNReal.one_rpow, one_mul, rootTwo, ← ENNReal.rpow_mul, abs_of_nonpos (by linarith)]
+    congr 2; ring
+
+/-- The upper bounds of Lemma 3.3. The passage from finitely supported sequences to `ℓp`, `p < ∞`,
+is by truncation; the case `p = ∞` is the triangle inequality. -/
 theorem J_operator_bound (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p) :
     operatorBound h p J (A p) ∧ operatorBound h p Jinv (A p) := by
-  exact ⟨fun f hf => ⟨J_mem h p f hf, pair_energy_norm_bound h hh p hp f (J f) (J_pair_energy f)⟩,
-    fun f hf => ⟨Jinv_mem h p f hf, pair_energy_norm_bound h hh p hp f (Jinv f)
-        (Jinv_pair_energy f)⟩⟩
+  have key (f : Seq) (hf : InSeq h p f) : seqNorm h p (J f) ≤ A p * seqNorm h p f := by
+    by_cases hpt : p = ⊤
+    · subst hpt
+      have hA : A ⊤ = rootTwo := by
+        rw [A_eq_rpow, rootTwo]; norm_num [recip, abs_of_nonneg]
+      rw [hA]; exact J_triangle h ⊤ hp f
+    · have hlim := (trunc_norm_tendsto h hh p hp hpt (J f) (J_mem h p f hf)).const_add
+        (A p * seqNorm h p f)
+      rw [add_zero] at hlim
+      refine ge_of_tendsto' hlim fun M => ?_
+      calc
+        seqNorm h p (J f) = seqNorm h p (trunc M (J f) - (trunc M (J f) - J f)) := by
+          congr 1; abel
+        _ ≤ seqNorm h p (trunc M (J f)) + seqNorm h p (trunc M (J f) - J f) :=
+          eLpNorm_sub_le (seq_measurable h _) (seq_measurable h _) hp
+        _ ≤ _ := by
+          gcongr
+          rw [trunc_J]
+          refine (J_bound_finite h hh p hp hpt _ (trunc_finSupp M f)).trans ?_
+          apply mul_le_mul_left'
+          exact eLpNorm_mono fun n => by
+            by_cases hn : n.natAbs ≤ M <;> simp [trunc, hn]
+  refine ⟨fun f hf => ⟨J_mem h p f hf, key f hf⟩, fun f hf => ⟨Jinv_mem h p f hf, ?_⟩⟩
+  rw [Jinv_eq_reflect_J, reflect_norm]
+  exact key f hf
 
 theorem delta_norm (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p) (j : ℤ) :
     seqNorm h p (delta j) = ENNReal.ofReal h ^ recip p := by
@@ -381,12 +629,7 @@ theorem J_delta_norm (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p) :
       ENNReal.rpow_one]
   ac_rfl
 
-theorem Jinv_eq_reflect_J (f : Seq) : Jinv f = reflect (J f) := by
-  funext n
-  simp only [Jinv,reflect,J,evenPart,oddPart,Pi.add_apply,Pi.sub_apply,Pi.smul_apply,smul_eq_mul,
-      neg_neg]
-  ring
-
+/-- **Lemma 3.3.** The norms of `J` and `J⁻¹` on `ℓp`. -/
 theorem J_norm (hh : 0 < h) (p : Exponent) (hp : 1 ≤ p) :
     exactOperatorNorm h p J (A p) ∧ exactOperatorNorm h p Jinv (A p) := by
   let B : ℝ≥0∞ := (2 : ℝ≥0∞) ^ (recip p-1/2)
